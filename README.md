@@ -15,12 +15,16 @@ Pattern analysis and pollution prediction using US EPA air quality data. The pro
 Air-Quality-Forecasting/
 │
 ├── app/
-│   └── app.py                       # Streamlit dashboard (planned)
+│   └── app.py                       # Interactive Streamlit dashboard
 │
 ├── data/
 │   ├── raw/
 │   ├── processed/
 │   └── final/
+│
+├── models/
+│   └── streamlit_artifacts/
+│       └── supervised_models.joblib
 │
 ├── notebooks/
 │   ├── data_understanding.ipynb
@@ -31,23 +35,30 @@ Air-Quality-Forecasting/
 │   └── unsupervised_learning.ipynb
 │
 ├── results/
-│└── supervised/
+│   ├── supervised/
+│   └── ...
 │
 ├── reports/
 │   └── unsupervised/
 │
-├── requirements.txt
-├── .gitignore
-└── README.md
+├── requirements.txt       # List of required Python libraries and dependencies
+├── RUNNING.md             # Instructions for installing dependencies and running the dashboard
+├── .gitignore             # Specifies files and folders excluded from Git tracking
+└── README.md              # Project overview, workflow, results, and documentation
 ```
 
 ## Getting Started
 
+Clone the repository and install the required dependencies:
+
 ```bash
 git clone <repository-url>
 cd Air-Quality-Forecasting
+git lfs pull
 pip install -r requirements.txt
 ```
+
+For detailed instructions on running the dashboard, see [RUNNING.md](RUNNING.md).
 
 The full Kaggle dataset is not stored in the repository. The sampled and processed datasets are included.
 
@@ -66,7 +77,7 @@ The full Kaggle dataset is not stored in the repository. The sampled and process
 
 | File | Description |
 |---|---|
-| `X_train`, `X_val`, `X_test` | 25 unscaled features |
+| `X_train`, `X_val`, `X_test` | Model input features |
 | `X_train_std`, `X_val_std`, `X_test_std` | Standardized features |
 | `y_train`, `y_val`, `y_test` | Target variable (`O3 AQI`) |
 
@@ -83,16 +94,19 @@ The full Kaggle dataset is not stored in the repository. The sampled and process
 
 ## Project Components
 
-### 1. Data Analysis & Preprocessing — Rawan
+### 1. Data Analysis & Preprocessing 
+
 - Data cleaning and missing-value handling.
 - EDA and pollution pattern analysis.
 - Feature engineering for machine learning.
 
-### 2. Supervised Learning — Tasneem
+### 2. Supervised Learning 
+
 - Regression models for O3 AQI forecasting.
 - Model comparison and evaluation using chronological data splits.
 
-### 3. Unsupervised Learning — Alaa
+### 3. Unsupervised Learning 
+
 - KMeans for discovering historical pollution patterns.
 - Elbow Method and Silhouette Score for cluster selection.
 - DBSCAN for identifying dense groups and potential anomalies.
@@ -103,13 +117,25 @@ Project outputs are stored in `results/` and `reports/`, including model compari
 
 ## Streamlit Dashboard
 
-A unified Streamlit dashboard is planned to bring all project components together, including:
+An interactive Streamlit dashboard that brings together the project's data analysis, machine learning models, and air quality forecasting results.
 
-- **Air Quality Overview**
-- **Exploratory Data Analysis**
-- **O3 AQI Forecasting**
-- **Pollution Pattern Analysis**
-- **Model Performance**
+### Dashboard Pages
+
+- **Air Quality Overview:** Provides a general overview of the dataset and project insights.
+- **Exploratory Data Analysis:** Visualizes pollution distributions, trends, and relationships between pollutants.
+- **Supervised Learning:** Presents supervised learning results and model-related analysis.
+- **Unsupervised Learning:** Explores historical pollution patterns using KMeans clustering and DBSCAN anomaly detection.
+- **Model Performance:** Evaluates and compares Random Forest, XGBoost, and Gradient Boosting models using the 2015 test dataset.
+- **AQI Forecasting:** Allows users to generate O3 AQI predictions using two modes:
+  - **Test Sample:** Select a sample from the 2015 test dataset and compare predicted values with actual O3 AQI.
+  - **Manual Input:** Modify the 20 historical features manually and generate predictions.
+
+### Forecasting Features
+
+- Predicted vs. actual O3 AQI comparison.
+- Absolute prediction error.
+- Comparison between the three trained models.
+- AQI category interpretation for predicted values.
 
 ## Limitations
 
@@ -118,4 +144,4 @@ A unified Streamlit dashboard is planned to bring all project components togethe
 - No weather variables are available.
 - Clustering identifies pollution behavior patterns, not geographic regions.
 - DBSCAN is applied to a sample of the dataset.
-
+- Manual forecasting uses historical feature inputs and does not automatically generate future time-series features.
