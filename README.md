@@ -22,6 +22,10 @@ Air-Quality-Forecasting/
 │   ├── processed/
 │   └── final/
 │
+├── docs
+│   └── air_quality_forecasting_qr.png
+│  
+│  
 ├── models/
 │   └── streamlit_artifacts/
 │       └── supervised_models.joblib
