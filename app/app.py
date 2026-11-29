@@ -5,6 +5,8 @@ import plotly.express as px
 from pathlib import Path
 import joblib
 import xgboost as xgb
+import numpy as np
+from sklearn.metrics import mean_squared_error, mean_absolute_error, r2_score
 
 
 st.set_page_config(
@@ -1479,9 +1481,291 @@ elif page == "Unsupervised Learning":
         )
 
 
+
 elif page == "Model Performance":
-    st.header("Model Performance")
-    st.info("Model comparison and evaluation metrics will be added here.")
+
+    st.title("📈 Model Performance")
+    st.caption(
+        "Comprehensive evaluation of supervised learning models "
+        "on the unseen 2015 test dataset."
+    )
+
+    # --------------------------------
+    # 1. LOAD MODELS AND TEST DATA
+    # --------------------------------
+    MODELS_PATH = (
+        BASE_DIR / "models" / "streamlit_artifacts"
+        / "supervised_models.joblib"
+    )
+    X_TEST_PATH = BASE_DIR / "data" / "final" / "X_test.csv"
+    Y_TEST_PATH = BASE_DIR / "data" / "final" / "y_test.csv"
+
+    @st.cache_resource
+    def load_performance_models():
+        return joblib.load(MODELS_PATH)
+
+    @st.cache_data
+    def load_performance_test_data():
+        X = pd.read_csv(X_TEST_PATH)
+        y = pd.read_csv(Y_TEST_PATH)
+        return X, y
+
+    if not all([
+        MODELS_PATH.exists(),
+        X_TEST_PATH.exists(),
+        Y_TEST_PATH.exists()
+    ]):
+        st.error("Required model or test data files were not found.")
+        st.stop()
+
+    models = load_performance_models()
+    X_test, y_test = load_performance_test_data()
+
+    actual = y_test.iloc[:, 0].to_numpy()
+
+    # --------------------------------
+    # 2. GENERATE PREDICTIONS
+    # --------------------------------
+    predictions = {}
+
+    for model_name, model in models.items():
+
+        features = list(model.feature_names_in_)
+        input_data = X_test[features]
+
+        if model_name == "XGBoost":
+            dmatrix = xgb.DMatrix(
+                input_data,
+                feature_names=features
+            )
+            prediction = model.get_booster().predict(dmatrix)
+
+        else:
+            prediction = model.predict(input_data)
+
+        predictions[model_name] = prediction
+
+    # --------------------------------
+    # 3. PERFORMANCE METRICS
+    # --------------------------------
+    st.header("1. Test Performance Metrics")
+
+    metrics = []
+
+    for model_name, prediction in predictions.items():
+
+        rmse = np.sqrt(mean_squared_error(actual, prediction))
+        mae = mean_absolute_error(actual, prediction)
+        r2 = r2_score(actual, prediction)
+
+        metrics.append({
+            "Model": model_name,
+            "RMSE": rmse,
+            "MAE": mae,
+            "R2": r2
+        })
+
+    metrics_df = pd.DataFrame(metrics)
+
+    best_model = metrics_df.loc[metrics_df["RMSE"].idxmin()]
+
+    col1, col2, col3 = st.columns(3)
+
+    col1.metric(
+        "Best Model",
+        best_model["Model"]
+    )
+
+    col2.metric(
+        "Best RMSE",
+        f"{best_model['RMSE']:.3f}"
+    )
+
+    col3.metric(
+        "Best R²",
+        f"{best_model['R2']:.3f}"
+    )
+
+    st.dataframe(
+        metrics_df.style.format({
+            "RMSE": "{:.3f}",
+            "MAE": "{:.3f}",
+            "R2": "{:.3f}"
+        }),
+        use_container_width=True,
+        hide_index=True
+    )
+
+    st.divider()
+
+    # --------------------------------
+    # 4. MODEL COMPARISON
+    # --------------------------------
+    st.header("2. Model Comparison")
+
+    chart_col1, chart_col2 = st.columns(2)
+
+    with chart_col1:
+
+        fig_rmse = px.bar(
+            metrics_df,
+            x="Model",
+            y="RMSE",
+            color="Model",
+            title="RMSE Comparison"
+        )
+
+        fig_rmse.update_layout(template="plotly_dark")
+        st.plotly_chart(fig_rmse, use_container_width=True)
+
+    with chart_col2:
+
+        fig_mae = px.bar(
+            metrics_df,
+            x="Model",
+            y="MAE",
+            color="Model",
+            title="MAE Comparison"
+        )
+
+        fig_mae.update_layout(template="plotly_dark")
+        st.plotly_chart(fig_mae, use_container_width=True)
+
+    fig_r2 = px.bar(
+        metrics_df,
+        x="Model",
+        y="R2",
+        color="Model",
+        title="R² Score Comparison"
+    )
+
+    fig_r2.update_layout(template="plotly_dark")
+    st.plotly_chart(fig_r2, use_container_width=True)
+
+    st.divider()
+
+    # --------------------------------
+    # 5. ACTUAL VS PREDICTED
+    # --------------------------------
+    st.header("3. Actual vs Predicted Values")
+
+    selected_model = st.selectbox(
+        "Select Model",
+        list(predictions.keys()),
+        key="performance_model"
+    )
+
+    selected_predictions = predictions[selected_model]
+
+    actual_predicted_df = pd.DataFrame({
+        "Actual O3 AQI": actual,
+        "Predicted O3 AQI": selected_predictions
+    })
+
+    fig_actual = px.scatter(
+        actual_predicted_df,
+        x="Actual O3 AQI",
+        y="Predicted O3 AQI",
+        opacity=0.5,
+        title=f"Actual vs Predicted - {selected_model}"
+    )
+
+    min_value = min(actual.min(), selected_predictions.min())
+    max_value = max(actual.max(), selected_predictions.max())
+
+    fig_actual.add_shape(
+        type="line",
+        x0=min_value,
+        y0=min_value,
+        x1=max_value,
+        y1=max_value,
+        line=dict(dash="dash", color="red")
+    )
+
+    fig_actual.update_layout(template="plotly_dark")
+
+    st.plotly_chart(
+        fig_actual,
+        use_container_width=True
+    )
+
+    st.caption(
+        "Points closer to the diagonal line represent more accurate predictions."
+    )
+
+    st.divider()
+
+    # --------------------------------
+    # 6. RESIDUAL ANALYSIS
+    # --------------------------------
+    st.header("4. Residual Analysis")
+
+    residuals = actual - selected_predictions
+
+    residual_df = pd.DataFrame({
+        "Residual": residuals
+    })
+
+    residual_col1, residual_col2 = st.columns(2)
+
+    with residual_col1:
+
+        fig_residual = px.histogram(
+            residual_df,
+            x="Residual",
+            nbins=40,
+            title=f"Residual Distribution - {selected_model}"
+        )
+
+        fig_residual.add_vline(
+            x=0,
+            line_dash="dash",
+            line_color="red"
+        )
+
+        fig_residual.update_layout(template="plotly_dark")
+
+        st.plotly_chart(
+            fig_residual,
+            use_container_width=True
+        )
+
+    with residual_col2:
+
+        residual_scatter_df = pd.DataFrame({
+            "Predicted O3 AQI": selected_predictions,
+            "Residual": residuals
+        })
+
+        fig_residual_scatter = px.scatter(
+            residual_scatter_df,
+            x="Predicted O3 AQI",
+            y="Residual",
+            opacity=0.5,
+            title="Residuals vs Predicted Values"
+        )
+
+        fig_residual_scatter.add_hline(
+            y=0,
+            line_dash="dash",
+            line_color="red"
+        )
+
+        fig_residual_scatter.update_layout(
+            template="plotly_dark"
+        )
+
+        st.plotly_chart(
+            fig_residual_scatter,   
+            use_container_width=True
+        )
+
+    st.info(
+        "Residual = Actual O3 AQI - Predicted O3 AQI. "
+        "Residuals closer to zero indicate smaller prediction errors."
+    )
+
+
 
 
 elif page == "AQI Forecasting":
@@ -1503,83 +1787,215 @@ elif page == "AQI Forecasting":
         y = pd.read_csv(Y_TEST_PATH)
         return X, y
 
+    def get_aqi_category(aqi):
+
+        if aqi <= 50:
+            return "Good"
+
+        elif aqi <= 100:
+            return "Moderate"
+
+        elif aqi <= 150:
+            return "Unhealthy for Sensitive Groups"
+
+        elif aqi <= 200:
+            return "Unhealthy"
+
+        elif aqi <= 300:
+            return "Very Unhealthy"
+
+        else:
+            return "Hazardous"
+
     models = load_supervised_models()
     X_test, y_test = load_test_data()
 
-    st.subheader("1. Select Test Sample")
+    model_names = list(models.keys())
+    feature_names = list(models[model_names[0]].feature_names_in_)
+
+    st.subheader("1. Choose Prediction Mode")
+
+    prediction_mode = st.radio(
+        "How would you like to make a prediction?",
+        ["Test Sample", "Manual Input"],
+        horizontal=True
+    )
+
+    st.divider()
+
+    st.subheader("2. Input Features")
 
     sample_index = st.slider(
-        "Select sample",
+        "Select a reference sample",
         min_value=0,
         max_value=len(X_test) - 1,
         value=0
     )
 
-    selected_model = st.selectbox(
-        "Choose Prediction Model",
-        list(models.keys())
+    st.caption(
+        "The selected test sample provides initial feature values. "
+        "You can change them in Manual Input mode."
     )
 
-    actual_value = float(y_test.iloc[sample_index, 0])
+    input_values = {}
 
-    if st.button("🚀 Predict O3 AQI", use_container_width=True):
+    with st.form("aqi_prediction_form"):
+
+        if prediction_mode == "Manual Input":
+
+            st.write("### Enter or Modify Feature Values")
+
+            st.info(
+                "Edit the 20 historical features below. "
+                "These values will be used as model inputs."
+            )
+
+            for start in range(0, len(feature_names), 2):
+
+                cols = st.columns(2)
+
+                for col, feature in zip(
+                    cols,
+                    feature_names[start:start + 2]
+                ):
+
+                    default_value = float(
+                        X_test.iloc[sample_index][feature]
+                    )
+
+                    with col:
+                        input_values[feature] = st.number_input(
+                            feature,
+                            value=default_value,
+                            format="%.4f",
+                            key=f"manual_{sample_index}_{feature}"
+                        )
+
+        else:
+
+            st.write("### Selected Test Sample")
+
+            st.success(
+                f"Sample #{sample_index} selected successfully."
+            )
+
+        selected_model = st.selectbox(
+            "Choose Prediction Model",
+            model_names
+        )
+
+        predict_button = st.form_submit_button(
+            "🚀 Predict O3 AQI",
+            use_container_width=True
+        )
+
+    if predict_button:
+
+        if prediction_mode == "Test Sample":
+
+            input_data = X_test.iloc[[sample_index]][feature_names]
+
+            actual_value = float(y_test.iloc[sample_index, 0])
+
+        else:
+
+            input_data = pd.DataFrame(
+                [input_values],
+                columns=feature_names
+            )
+
+            actual_value = None
 
         predictions = {}
 
         for model_name, model in models.items():
 
             features = list(model.feature_names_in_)
-            input_data = X_test.iloc[[sample_index]][features]
+            model_input = input_data[features]
 
             if model_name == "XGBoost":
+
                 dmatrix = xgb.DMatrix(
-                    input_data,
+                    model_input,
                     feature_names=features
                 )
+
                 prediction = model.get_booster().predict(dmatrix)[0]
 
             else:
-                prediction = model.predict(input_data)[0]
+
+                prediction = model.predict(model_input)[0]
 
             predictions[model_name] = float(prediction)
 
         selected_prediction = predictions[selected_model]
-        error = abs(actual_value - selected_prediction)
+
+        # AQI Category
+        aqi_category = get_aqi_category(selected_prediction)
 
         st.divider()
-        st.subheader("2. Prediction Result")
+        st.subheader("3. Prediction Result")
 
         col1, col2, col3 = st.columns(3)
 
-        col1.metric(
-            "Predicted O3 AQI",
-            f"{selected_prediction:.2f}"
-        )
+        with col1:
 
-        col2.metric(
-            "Actual O3 AQI",
-            f"{actual_value:.2f}"
-        )
+            st.metric(
+                "Predicted O3 AQI",
+                f"{selected_prediction:.2f}"
+            )
 
-        col3.metric(
-            "Absolute Error",
-            f"{error:.2f}"
-        )
+            st.caption(f"Category: {aqi_category}")
 
-        st.success(f"Prediction completed using {selected_model}.")
+        if actual_value is not None:
+
+            error = abs(actual_value - selected_prediction)
+
+            col2.metric(
+                "Actual O3 AQI",
+                f"{actual_value:.2f}"
+            )
+
+            col3.metric(
+                "Absolute Error",
+                f"{error:.2f}"
+            )
+
+            st.success(
+                f"Prediction completed using {selected_model}."
+            )
+
+        else:
+
+            col2.metric(
+                "Actual O3 AQI",
+                "N/A"
+            )
+
+            col3.metric(
+                "Absolute Error",
+                "N/A"
+            )
+
+            st.success(
+                f"Manual prediction completed using {selected_model}."
+            )
 
         st.divider()
-        st.subheader("3. Compare All Models")
+        st.subheader("4. Compare All Models")
 
         comparison = pd.DataFrame({
             "Model": list(predictions.keys()),
             "Predicted O3 AQI": list(predictions.values())
         })
 
-        comparison["Actual O3 AQI"] = actual_value
-        comparison["Absolute Error"] = (
-            comparison["Predicted O3 AQI"] - actual_value
-        ).abs()
+        if actual_value is not None:
+
+            comparison["Actual O3 AQI"] = actual_value
+
+            comparison["Absolute Error"] = (
+                comparison["Predicted O3 AQI"] - actual_value
+            ).abs()
 
         st.dataframe(
             comparison.round(3),
@@ -1595,13 +2011,19 @@ elif page == "AQI Forecasting":
             title="O3 AQI Predictions by Model"
         )
 
-        fig.add_hline(
-            y=actual_value,
-            line_dash="dash",
-            line_color="red",
-            annotation_text="Actual O3 AQI"
-        )
+        if actual_value is not None:
+
+            fig.add_hline(
+                y=actual_value,
+                line_dash="dash",
+                line_color="red",
+                annotation_text="Actual O3 AQI"
+            )
 
         fig.update_layout(template="plotly_dark")
 
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(
+            fig,
+            use_container_width=True
+        )
+
