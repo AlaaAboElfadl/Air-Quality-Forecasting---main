@@ -130,6 +130,19 @@ An interactive Streamlit dashboard that brings together the project's data analy
   - **Test Sample:** Select a sample from the 2015 test dataset and compare predicted values with actual O3 AQI.
   - **Manual Input:** Modify the 20 historical features manually and generate predictions.
 
+### Live Dashboard
+
+Explore the interactive Air Quality Forecasting Dashboard online.
+
+[Open Dashboard](https://air-quality-forecasting-u3zastbqjun4ctf8pd4yqt.streamlit.app/)
+
+Scan the QR code to access the dashboard:
+
+<p align="center">
+  <img src="docs/air_quality_forecasting_qr.png" width="250" alt="Air Quality Dashboard QR Code">
+</p>
+
+
 ### Forecasting Features
 
 - Predicted vs. actual O3 AQI comparison.
