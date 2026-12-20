@@ -28,6 +28,12 @@ def load_data():
 
 df = load_data()
 
+
+def is_lfs_pointer(path: Path) -> bool:
+    if not path.exists() or path.stat().st_size > 1024:
+        return False
+    return path.read_bytes().startswith(b"version https://git-lfs.github.com/spec/v1")
+
 # Sidebar
 st.sidebar.title("🌍 Air Quality")
 st.sidebar.caption("Air Quality Forecasting Project")
@@ -102,6 +108,10 @@ if page == "Overview":
         filtered_df = filtered_df[
             filtered_df["Year"] == selected_year
         ]
+
+    if filtered_df.empty:
+        st.warning("No records match the selected State and Year filters.")
+        st.stop()
 
     # -----------------------------
     # POLLUTANT AQI METRICS
@@ -285,6 +295,10 @@ elif page == "Exploratory Data Analysis":
         eda_df = eda_df[eda_df["Season"] == selected_season]
 
     st.caption(f"Records in current selection: {len(eda_df):,}")
+
+    if eda_df.empty:
+        st.warning("No records match the selected State, Year, and Season filters.")
+        st.stop()
 
     st.divider()
 
@@ -1518,6 +1532,13 @@ elif page == "Model Performance":
         st.error("Required model or test data files were not found.")
         st.stop()
 
+    if is_lfs_pointer(MODELS_PATH):
+        st.error(
+            "Model file is a Git LFS pointer instead of the trained model. "
+            "Run `git lfs pull` and restart the dashboard."
+        )
+        st.stop()
+
     models = load_performance_models()
     X_test, y_test = load_performance_test_data()
 
@@ -1807,6 +1828,21 @@ elif page == "AQI Forecasting":
         else:
             return "Hazardous"
 
+    if not all([
+        MODELS_PATH.exists(),
+        X_TEST_PATH.exists(),
+        Y_TEST_PATH.exists()
+    ]):
+        st.error("Required model or test data files were not found.")
+        st.stop()
+
+    if is_lfs_pointer(MODELS_PATH):
+        st.error(
+            "Model file is a Git LFS pointer instead of the trained model. "
+            "Run `git lfs pull` and restart the dashboard."
+        )
+        st.stop()
+
     models = load_supervised_models()
     X_test, y_test = load_test_data()
 
@@ -1846,8 +1882,10 @@ elif page == "AQI Forecasting":
             st.write("### Enter or Modify Feature Values")
 
             st.info(
-                "Edit the 20 historical features below. "
-                "These values will be used as model inputs."
+                f"Edit the {len(feature_names)} model features below. "
+                "Note: lag, rolling, and Year inputs are standardized z-scores "
+                "(fitted on the training set); Month is 1–12, and "
+                "`area_type_le` / `Season_le` are ordinal-encoded values."
             )
 
             for start in range(0, len(feature_names), 2):
