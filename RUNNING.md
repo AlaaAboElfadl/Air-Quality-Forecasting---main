@@ -7,7 +7,8 @@ Follow these simple steps to run the Air Quality Forecasting Dashboard.
 Clone the repository from GitHub:
 
 ```bash
-git clone YOUR_REPOSITORY_URL
+git clone https://github.com/AlaaAboElfadl/Air-Quality-Forecasting---main.git
+cd Air-Quality-Forecasting---main
 ```
 
 ### 2. Download Model Files

@@ -56,13 +56,15 @@ Air-Quality-Forecasting/
 Clone the repository and install the required dependencies:
 
 ```bash
-git clone <repository-url>
-cd Air-Quality-Forecasting
+git clone https://github.com/AlaaAboElfadl/Air-Quality-Forecasting---main.git
+cd Air-Quality-Forecasting---main
 git lfs pull
 pip install -r requirements.txt
 ```
 
 For detailed instructions on running the dashboard, see [RUNNING.md](RUNNING.md).
+
+> **Note:** `requirements.txt` pins the Streamlit dashboard dependencies. Re-running the Jupyter notebooks also requires `matplotlib`, `seaborn`, `statsmodels`, and `geopy`.
 
 The full Kaggle dataset is not stored in the repository. The sampled and processed datasets are included.
 
@@ -81,8 +83,7 @@ The full Kaggle dataset is not stored in the repository. The sampled and process
 
 | File | Description |
 |---|---|
-| `X_train`, `X_val`, `X_test` | Model input features |
-| `X_train_std`, `X_val_std`, `X_test_std` | Standardized features |
+| `X_train`, `X_val`, `X_test` | Standardized model input features (25 cols; `Region_le` is dropped in `supervised_learning.ipynb`, leaving 24) |
 | `y_train`, `y_val`, `y_test` | Target variable (`O3 AQI`) |
 
 **Chronological Split:**
@@ -90,7 +91,7 @@ The full Kaggle dataset is not stored in the repository. The sampled and process
 - Validation: 2014
 - Testing: 2015
 
-**Features:** Lag values (1, 7, 30 days), rolling statistics, Month, Year, Region, area_type, and Season.
+**Features:** Lag values (1, 7, 30 days) and 7-day rolling mean/std for O3, NO2, SO2, and CO (20 historical features), plus `Month`, `Year`, `area_type_le`, and `Season_le` (24 features used for supervised modeling after dropping `Region_le`).
 
 **Preprocessing Notes:**
 - Same-day pollutant columns must not be used as input features to avoid data leakage.
@@ -132,7 +133,7 @@ An interactive Streamlit dashboard that brings together the project's data analy
 - **Model Performance:** Evaluates and compares Random Forest, XGBoost, and Gradient Boosting models using the 2015 test dataset.
 - **AQI Forecasting:** Allows users to generate O3 AQI predictions using two modes:
   - **Test Sample:** Select a sample from the 2015 test dataset and compare predicted values with actual O3 AQI.
-  - **Manual Input:** Modify the 20 historical features manually and generate predictions.
+  - **Manual Input:** Modify the 24 model features manually (standardized z-scores for lag/rolling/`Year`, raw `Month`, and encoded `area_type_le`/`Season_le`) and generate predictions.
 
 ### Live Dashboard
 
